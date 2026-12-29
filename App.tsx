@@ -469,6 +469,12 @@ export default function App() {
     mapSizeRef.current = mapSize;
   }, [mapSize]);
 
+  useEffect(() => {
+    storeValue("items", items);
+    storeValue("walls", walls);
+    storeValue(MAP_SIZE_STORAGE_KEY, mapSize);
+  }, [items, walls, mapSize]);
+
   const updateMapSize = (changes: Partial<MapSize>) => {
     const nextSize = normalizeMapSize({ ...mapSize, ...changes });
     setMapSize(nextSize);
@@ -485,13 +491,10 @@ export default function App() {
         if (!mounted) return;
         if (result.source === "live") {
           setItems((current) => mergeSeatsIntoItems(current, result.data).map((item) => snapItemToGrid(item, mapSizeRef.current)));
-        } else {
-          setItems((current) => current.filter((item) => item.type !== "computer"));
         }
         setHostState(result.source);
       } catch {
         if (!mounted) return;
-        setItems((current) => current.filter((item) => item.type !== "computer"));
         setHostState("fallback");
       }
     };
