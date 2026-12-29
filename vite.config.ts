@@ -7,6 +7,18 @@ type GraphqlResponse<T> = {
 };
 
 type SmartShellEnv = Record<string, string>;
+type SmartShellBooking = {
+  id?: number | string | null;
+  hosts?: Array<number | { id?: number | string | null }> | null;
+  status?: string | null;
+  from?: string | null;
+  to?: string | null;
+};
+type SmartShellHost = {
+  id?: number | string | null;
+  bookings?: SmartShellBooking[] | null;
+  [key: string]: unknown;
+};
 
 const DEFAULT_GRAPHQL_URLS = [
   'https://billing.smartshell.gg/api/graphql',
@@ -74,6 +86,88 @@ const smartshellApi = (env: SmartShellEnv): Plugin => {
     throw new Error(errors.join('; '));
   };
 
+  const getBookingIds = async (hostIds: number[], token: string) => {
+    const data = await graphql<{ getBookings?: { data?: Array<{ id?: number | string | null }> } }>(
+      `
+        query HostBookings {
+          getBookings(hostIds:[${hostIds.join(',')}], first:100) {
+            data { id }
+          }
+        }
+      `,
+      token,
+    );
+
+    return (data.getBookings?.data ?? [])
+      .map((booking) => Number(booking.id))
+      .filter(Number.isInteger);
+  };
+
+  const getBooking = async (id: number, token: string) => {
+    const data = await graphql<{ getBooking?: SmartShellBooking }>(
+      `
+        query Booking {
+          getBooking(id:${id}) {
+            id
+            hosts
+            from
+            to
+            status
+          }
+        }
+      `,
+      token,
+    );
+
+    return data.getBooking ?? null;
+  };
+
+  const addBookingsToHosts = async (hosts: SmartShellHost[], token: string) => {
+    const hostIds = hosts.map((host) => Number(host.id)).filter(Number.isInteger);
+    if (hostIds.length === 0) return hosts;
+
+    try {
+      const bookingIds = [...new Set(await getBookingIds(hostIds, token))];
+      const bookings = (await Promise.all(bookingIds.map((id) => getBooking(id, token))))
+        .filter((booking): booking is SmartShellBooking =>
+          Boolean(booking && ['ACTIVE', 'REDEEMED'].includes(String(booking.status ?? '').toUpperCase())),
+        );
+      const bookingsByHost = new Map<number, SmartShellBooking[]>();
+
+      for (const booking of bookings) {
+        for (const host of booking.hosts ?? []) {
+          const hostId = Number(typeof host === 'object' ? host.id : host);
+          if (!Number.isInteger(hostId)) continue;
+          const current = bookingsByHost.get(hostId) ?? [];
+          current.push({
+            id: booking.id,
+            status: booking.status,
+            from: booking.from,
+            to: booking.to,
+          });
+          bookingsByHost.set(hostId, current);
+        }
+      }
+
+      return hosts.map((host) => ({
+        ...host,
+        bookings: (() => {
+          const directBookings = Array.isArray(host.bookings) ? host.bookings : [];
+          const fetchedBookings = bookingsByHost.get(Number(host.id)) ?? [];
+          const bookingsById = new Map(
+            [...directBookings, ...fetchedBookings].map((booking) => [
+              String(booking.id ?? `${booking.status}:${booking.from}:${booking.to}`),
+              booking,
+            ]),
+          );
+          return [...bookingsById.values()];
+        })(),
+      }));
+    } catch {
+      return hosts;
+    }
+  };
+
   const getToken = async () => {
     if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
 
@@ -106,7 +200,7 @@ const smartshellApi = (env: SmartShellEnv): Plugin => {
       server.middlewares.use('/api/smartshell/hosts', async (_req, res) => {
         try {
           const accessToken = await getToken();
-          const data = await graphql<{ hostsOverview: unknown[] }>(
+          const data = await graphql<{ hostsOverview: SmartShellHost[] }>(
             `
               query Hosts {
                 hostsOverview {
@@ -135,7 +229,7 @@ const smartshellApi = (env: SmartShellEnv): Plugin => {
             accessToken,
           );
 
-          writeJson(res, 200, data.hostsOverview);
+          writeJson(res, 200, await addBookingsToHosts(data.hostsOverview ?? [], accessToken));
         } catch (error) {
           writeJson(res, 500, { error: error instanceof Error ? error.message : String(error) });
         }

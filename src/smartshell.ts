@@ -217,12 +217,14 @@ const normalizeShiftOperator = (shift: SmartShellActiveShift | null): ShiftOpera
 
 const activeSession = (sessions?: SmartShellClientSession[] | null) => sessions?.[0] ?? null;
 
+const isActiveBookingStatus = (status?: string | null) =>
+  ['ACTIVE', 'REDEEMED'].includes(String(status ?? '').toUpperCase());
+
 const bookingIsActive = (bookings?: SmartShellHost['bookings']) =>
-  Boolean(bookings?.length) &&
-  (bookings?.some((booking) => ['ACTIVE', 'REDEEMED'].includes(String(booking.status ?? ''))) ?? true);
+  Boolean(bookings?.some((booking) => isActiveBookingStatus(booking.status)));
 
 const activeBooking = (bookings?: SmartShellHost['bookings']) =>
-  bookings?.find((booking) => ['ACTIVE', 'REDEEMED'].includes(String(booking.status ?? '')) || !booking.status) ?? null;
+  bookings?.find((booking) => isActiveBookingStatus(booking.status) || !booking.status) ?? null;
 
 const isInfiniteSessionHost = (host: SmartShellHost) => {
   const mode = String(host.shell_mode ?? '').toUpperCase();
