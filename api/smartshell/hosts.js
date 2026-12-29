@@ -65,11 +65,13 @@ const addBookingsToHosts = async (hosts, token) => {
 
     return hosts.map((host) => {
       const directBookings = Array.isArray(host.bookings) ? host.bookings : [];
+      const fetchedBookings = bookingsByHost.get(Number(host.id)) ?? [];
+      const bookingsById = new Map(
+        [...directBookings, ...fetchedBookings].map((booking) => [String(booking.id ?? `${booking.status}:${booking.from}:${booking.to}`), booking]),
+      );
       return {
         ...host,
-        bookings: directBookings.length > 0
-          ? directBookings
-          : bookingsByHost.get(Number(host.id)) ?? [],
+        bookings: [...bookingsById.values()],
       };
     });
   } catch {
@@ -94,6 +96,7 @@ module.exports = async function handler(_req, res) {
             locked
             shell_mode
             comment
+            bookings { id status from to }
             client_sessions {
               id
               duration
