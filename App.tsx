@@ -207,6 +207,11 @@ const mapSeatToItem = (seat: PcSeat, existing?: MapItem): MapItem => {
   const seatNumber = seat.position ?? Number(seat.name.match(/\d+/)?.[0] ?? 0);
   const fallbackNumber = seatNumber > 0 ? seatNumber : 1;
   const position = existing ?? positionForSeat(fallbackNumber);
+  const remaining = seat.status === "free"
+    ? "Свободен"
+    : seat.status === "reserved"
+      ? "Забронирован"
+      : formatRemaining(seat.remainingMinutes);
   return {
     id: `pc-${fallbackNumber}`,
     type: "computer",
@@ -215,7 +220,7 @@ const mapSeatToItem = (seat: PcSeat, existing?: MapItem): MapItem => {
     label: existing?.label ?? seat.name,
     number: fallbackNumber,
     status: seat.status,
-    remaining: seat.status === "free" ? "Свободен" : formatRemaining(seat.remainingMinutes),
+    remaining,
   };
 };
 
@@ -592,6 +597,10 @@ export default function App() {
                   <span>
                     <i className="busy-key" />
                     Занято
+                  </span>
+                  <span>
+                    <i className="reserved-key" />
+                    Забронировано
                   </span>
                 </div>
               </div>

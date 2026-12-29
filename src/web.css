@@ -246,6 +246,10 @@ p {
   background: #555;
 }
 
+.reserved-key {
+  background: #d79b35;
+}
+
 .club-map,
 .editor-canvas {
   position: relative;
@@ -333,6 +337,12 @@ p {
   background: #11180c;
 }
 
+.map-object.computer.reserved {
+  border-color: rgba(215, 155, 53, 0.8);
+  color: #d79b35;
+  background: #1a140a;
+}
+
 .map-object.selected {
   outline: 2px solid #baff2b;
   outline-offset: 2px;
@@ -355,6 +365,10 @@ p {
   background: #baff2b;
 }
 
+.map-object.reserved > i {
+  background: #d79b35;
+}
+
 .map-object svg {
   width: 17px;
   grid-column: 1 / -1;
@@ -375,6 +389,10 @@ p {
 
 .map-object.free small {
   color: #8dbf2b;
+}
+
+.map-object.reserved small {
+  color: #d79b35;
 }
 
 .map-object.computer .pc-time {
